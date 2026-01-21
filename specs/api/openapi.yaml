@@ -1,0 +1,716 @@
+openapi: 3.0.0
+info:
+  title: Running Game API
+  description: API para aplicativo de corrida gamificado com feedback em tempo real
+  version: 0.1.0
+  contact:
+    name: Running Game Team
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Servidor de desenvolvimento
+  - url: https://api.runninggame.com/v1
+    description: Servidor de produção
+
+tags:
+  - name: auth
+    description: Autenticação e autorização
+  - name: integrations
+    description: Integrações com apps de corrida (Strava, Garmin, etc)
+  - name: workouts
+    description: Gerenciamento de treinos e corridas
+  - name: challenges
+    description: Criação e gerenciamento de desafios em tempo real
+  - name: users
+    description: Gerenciamento de usuários
+
+paths:
+  /auth/login:
+    post:
+      tags:
+        - auth
+      summary: Login do usuário
+      description: Autentica usuário e retorna token JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: usuario@example.com
+                password:
+                  type: string
+                  format: password
+                  example: senha123
+      responses:
+        '200':
+          description: Login bem-sucedido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+                  token_type:
+                    type: string
+                    example: bearer
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /auth/register:
+    post:
+      tags:
+        - auth
+      summary: Registrar novo usuário
+      description: Cria uma nova conta de usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - name
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  format: password
+                  minLength: 8
+                name:
+                  type: string
+                  example: João Silva
+      responses:
+        '201':
+          description: Usuário criado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+
+  /integrations/strava/connect:
+    post:
+      tags:
+        - integrations
+      summary: Conectar conta Strava
+      description: Inicia processo de OAuth com Strava
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+                  description: Código OAuth retornado pelo Strava
+                  example: abc123def456
+      responses:
+        '200':
+          description: Conta conectada com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  integration_id:
+                    type: string
+                  status:
+                    type: string
+                    example: connected
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /integrations/strava/sync:
+    post:
+      tags:
+        - integrations
+      summary: Sincronizar atividades do Strava
+      description: Importa atividades recentes do Strava
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Sincronização iniciada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Sincronização iniciada
+                  workouts_imported:
+                    type: integer
+                    example: 5
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /workouts/import:
+    post:
+      tags:
+        - workouts
+      summary: Importar workout manualmente
+      description: Cria um workout a partir de dados fornecidos manualmente ou de outra fonte
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkoutImport'
+      responses:
+        '201':
+          description: Workout importado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workout'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /workouts:
+    get:
+      tags:
+        - workouts
+      summary: Listar workouts do usuário
+      description: Retorna lista de workouts do usuário autenticado
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Lista de workouts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  workouts:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Workout'
+                  total:
+                    type: integer
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /workouts/{workout_id}:
+    get:
+      tags:
+        - workouts
+      summary: Obter detalhes de um workout
+      description: Retorna detalhes completos de um workout, incluindo pontos de dados
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workout_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detalhes do workout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkoutDetail'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /challenge/start:
+    post:
+      tags:
+        - challenges
+      summary: Iniciar um desafio
+      description: Cria um novo desafio (ghost run, monster, PvP) e retorna o ID do desafio
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - opponent_workout_id
+                - mode
+              properties:
+                opponent_workout_id:
+                  type: string
+                  format: uuid
+                  description: ID do workout que servirá como oponente/ghost
+                mode:
+                  type: string
+                  enum: [ghost, monster, pvp]
+                  description: Modo do desafio
+                monster_type:
+                  type: string
+                  enum: [basic, aggressive, hunter]
+                  description: Tipo de monstro (apenas para mode=monster)
+                  example: aggressive
+      responses:
+        '201':
+          description: Desafio iniciado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenge_id:
+                    type: string
+                    format: uuid
+                  initial_state:
+                    type: string
+                    enum: [WINNING, CLOSE, LOSING]
+                    description: Estado inicial da comparação
+                  opponent_info:
+                    type: object
+                    properties:
+                      workout_id:
+                        type: string
+                      total_distance:
+                        type: number
+                      total_duration:
+                        type: integer
+                      pace_avg:
+                        type: number
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /challenge/{challenge_id}/live-update:
+    post:
+      tags:
+        - challenges
+      summary: Atualização em tempo real durante o treino
+      description: Envia dados atuais do usuário e recebe estado da comparação e eventos sonoros
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: challenge_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - timestamp
+                - distance_accumulated
+                - current_pace
+              properties:
+                timestamp:
+                  type: integer
+                  description: Timestamp Unix em segundos
+                  example: 1699123456
+                distance_accumulated:
+                  type: number
+                  description: Distância acumulada em metros
+                  minimum: 0
+                  example: 1250.5
+                current_pace:
+                  type: number
+                  description: Pace atual em segundos por quilômetro
+                  example: 300
+                current_speed:
+                  type: number
+                  description: Velocidade atual em m/s (opcional)
+                  example: 3.33
+                heart_rate:
+                  type: integer
+                  description: Frequência cardíaca (opcional)
+                  example: 160
+      responses:
+        '200':
+          description: Estado atualizado da comparação
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  comparison_state:
+                    type: string
+                    enum: [WINNING, CLOSE, LOSING]
+                  virtual_distance:
+                    type: number
+                    description: Distância virtual entre usuário e oponente em metros (negativo = na frente, positivo = atrás)
+                    example: -3.5
+                  time_delta:
+                    type: number
+                    description: Diferença de tempo em segundos
+                    example: -10.5
+                  events:
+                    type: array
+                    description: Eventos sonoros para disparar
+                    items:
+                      $ref: '#/components/schemas/AudioEvent'
+                  game_over:
+                    type: boolean
+                    description: Indica se o desafio terminou (apenas para mode=monster)
+                    default: false
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /challenge/{challenge_id}/end:
+    post:
+      tags:
+        - challenges
+      summary: Finalizar um desafio
+      description: Registra o término do desafio e calcula resultados finais
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: challenge_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                completed:
+                  type: boolean
+                  description: Se o desafio foi completado ou abandonado
+                  default: true
+                final_distance:
+                  type: number
+                  description: Distância final em metros
+                final_duration:
+                  type: integer
+                  description: Duração final em segundos
+      responses:
+        '200':
+          description: Desafio finalizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challenge_id:
+                    type: string
+                  won:
+                    type: boolean
+                    description: Se o usuário venceu o oponente
+                  final_state:
+                    type: string
+                    enum: [WINNING, CLOSE, LOSING]
+                  stats:
+                    type: object
+                    properties:
+                      distance_total:
+                        type: number
+                      duration_total:
+                        type: integer
+                      pace_avg:
+                        type: number
+                      virtual_distance_final:
+                        type: number
+                  xp_gained:
+                    type: integer
+                    description: Experiência ganha com o desafio
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /users/me:
+    get:
+      tags:
+        - users
+      summary: Obter perfil do usuário autenticado
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Perfil do usuário
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        level:
+          type: integer
+          description: Nível do jogador
+          example: 5
+        xp_total:
+          type: integer
+          description: Experiência total acumulada
+          example: 12500
+        created_at:
+          type: string
+          format: date-time
+
+    Workout:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum: [strava, manual, garmin, trainer]
+        distance_total:
+          type: number
+          description: Distância total em metros
+          example: 5000.0
+        duration_total:
+          type: integer
+          description: Duração total em segundos
+          example: 1500
+        pace_avg:
+          type: number
+          description: Pace médio em segundos por quilômetro
+          example: 300
+        speed_avg:
+          type: number
+          description: Velocidade média em m/s
+          example: 3.33
+        elevation_gain:
+          type: number
+          description: Ganho de elevação em metros (opcional)
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        workout_date:
+          type: string
+          format: date-time
+          description: Data/hora em que o workout foi realizado
+
+    WorkoutDetail:
+      allOf:
+        - $ref: '#/components/schemas/Workout'
+        - type: object
+          properties:
+            points:
+              type: array
+              description: Pontos de dados da corrida (time-series)
+              items:
+                $ref: '#/components/schemas/WorkoutPoint'
+
+    WorkoutPoint:
+      type: object
+      description: Ponto de dados de um workout (registrado a cada 1-5 segundos)
+      properties:
+        timestamp:
+          type: integer
+          description: Timestamp Unix em segundos (relativo ao início do workout)
+          example: 5
+        distance_accumulated:
+          type: number
+          description: Distância acumulada em metros
+          example: 16.67
+        pace:
+          type: number
+          description: Pace instantâneo em segundos por quilômetro
+          example: 300
+        speed:
+          type: number
+          description: Velocidade instantânea em m/s
+          example: 3.33
+        elevation:
+          type: number
+          description: Elevação em metros (opcional)
+          nullable: true
+        heart_rate:
+          type: integer
+          description: Frequência cardíaca (opcional)
+          nullable: true
+
+    WorkoutImport:
+      type: object
+      required:
+        - distance_total
+        - duration_total
+        - points
+      properties:
+        source:
+          type: string
+          enum: [manual, strava, garmin]
+          default: manual
+        workout_date:
+          type: string
+          format: date-time
+          description: Data/hora em que o workout foi realizado
+        distance_total:
+          type: number
+          minimum: 0
+        duration_total:
+          type: integer
+          minimum: 1
+        pace_avg:
+          type: number
+          description: Pace médio em segundos por quilômetro
+        speed_avg:
+          type: number
+          description: Velocidade média em m/s
+        elevation_gain:
+          type: number
+        points:
+          type: array
+          description: Array de pontos de dados
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/WorkoutPoint'
+
+    AudioEvent:
+      type: object
+      description: Evento sonoro a ser disparado pelo app mobile
+      properties:
+        event:
+          type: string
+          enum:
+            - USER_LEADING
+            - OPPONENT_APPROACHING
+            - MONSTER_APPROACHING
+            - MONSTER_DISTANCE_10M
+            - MONSTER_DISTANCE_5M
+            - USER_TAKING_LEAD
+            - USER_FALLING_BEHIND
+            - GAME_OVER
+            - VICTORY
+            - WARNING
+          description: Tipo do evento sonoro
+        distance_meters:
+          type: number
+          description: Distância virtual em metros (quando aplicável)
+          example: 10.5
+        intensity:
+          type: string
+          enum: [LOW, MEDIUM, HIGH, CRITICAL]
+          description: Intensidade do evento
+        message:
+          type: string
+          description: Mensagem de texto (opcional) para feedback visual
+          example: "O monstro está se aproximando!"
+      required:
+        - event
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Código do erro
+        message:
+          type: string
+          description: Mensagem descritiva do erro
+        details:
+          type: object
+          description: Detalhes adicionais do erro (opcional)
+
+  responses:
+    BadRequestError:
+      description: Requisição inválida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "BAD_REQUEST"
+            message: "Dados inválidos fornecidos"
+
+    UnauthorizedError:
+      description: Não autorizado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "UNAUTHORIZED"
+            message: "Token de autenticação inválido ou expirado"
+
+    NotFoundError:
+      description: Recurso não encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: "NOT_FOUND"
+            message: "Recurso solicitado não foi encontrado"

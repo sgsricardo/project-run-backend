@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://api.runninggame.com/schemas/audio-events.json",
+  "title": "Audio Events Schema",
+  "description": "Esquema JSON para eventos sonoros disparados pelo backend durante um desafio de corrida",
+  "type": "object",
+  "properties": {
+    "event": {
+      "type": "string",
+      "enum": [
+        "USER_LEADING",
+        "OPPONENT_APPROACHING",
+        "MONSTER_APPROACHING",
+        "MONSTER_DISTANCE_10M",
+        "MONSTER_DISTANCE_5M",
+        "USER_TAKING_LEAD",
+        "USER_FALLING_BEHIND",
+        "GAME_OVER",
+        "VICTORY",
+        "WARNING",
+        "ENCOURAGEMENT",
+        "PACE_DROP",
+        "PACE_INCREASE"
+      ],
+      "description": "Tipo do evento sonoro. Define qual som/áudio deve ser reproduzido pelo app mobile."
+    },
+    "distance_meters": {
+      "type": "number",
+      "description": "Distância virtual em metros entre usuário e oponente. Valor negativo significa que o usuário está na frente, positivo significa que está atrás.",
+      "example": 10.5
+    },
+    "intensity": {
+      "type": "string",
+      "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "description": "Intensidade do evento. Usado para ajustar volume e urgência do áudio.",
+      "default": "MEDIUM"
+    },
+    "message": {
+      "type": "string",
+      "description": "Mensagem de texto opcional para feedback visual (exibida na tela do app).",
+      "examples": [
+        "O monstro está se aproximando!",
+        "Você está na frente!",
+        "Cuidado, ele vai te alcançar!"
+      ]
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Dados adicionais específicos do tipo de evento",
+      "properties": {
+        "duration": {
+          "type": "number",
+          "description": "Duração em segundos do evento (quando aplicável)"
+        },
+        "sound_file": {
+          "type": "string",
+          "description": "Nome do arquivo de áudio a ser reproduzido (opcional, pode ser derivado do tipo de evento)"
+        },
+        "volume": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Volume sugerido (0.0 a 1.0), pode ser sobrescrito pelo app"
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Prioridade do evento (10 = máximo). Eventos de maior prioridade interrompem eventos de menor prioridade."
+        }
+      }
+    },
+    "timestamp": {
+      "type": "integer",
+      "description": "Timestamp Unix em segundos de quando o evento foi gerado"
+    }
+  },
+  "required": ["event"],
+  "additionalProperties": false
+}
