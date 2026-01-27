@@ -1,6 +1,10 @@
-def has_reached_virtual_distance(
-    user_distance: float,
-    virtual_distance: float
-) -> bool:
-    return user_distance >= virtual_distance
+def calculate_virtual_distance(pace: float, elapsed_time: float) -> float:
+    """
+    pace em m/s
+    tempo em segundos
+    """
+    return pace * elapsed_time
 
+
+def has_reached_target(user_distance: float, target_distance: float) -> bool:
+    return user_distance >= target_distance
